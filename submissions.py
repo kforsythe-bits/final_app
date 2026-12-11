@@ -64,53 +64,48 @@ def save_logs(logs):
                 "DateReceived": log["date_received"]
             })
 
-def show_menu():
-    print("\n=============================================")
-    print("     KAN COMICS: SLUSH PILE MANAGER MENU     ")
-    print("=============================================")
-    print("a. Log or Update a Comic Submission")
-    print("b. View All Active Pitches")
-    print("c. Review and Score Active Pitches (Record Review)")
-    print("d. View Editorial Review Summary Report")
-    print("e. Generate Analytical Charts")
-    print("f. Generate Automated Correspondence")
-    print("g. Save and Exit")
-    print("=============================================")
-
 def view_submissions(submissions):
     print("\n--- CURRENT SUBMISSION QUEUE ---")
     for title, details in submissions.items():
-        print(f"\nTitle: {title}")
-        print(f"  Creator: {details['creator_name']}")
-        print(f"  Genre:   {details['genre']}")
-        print(f"  Score:   {details['score']}/5.0")
-        print(f"  Status:  {details['status']}")
-        print(f"  Date:    {details['date_received']}")
+        print("\nTitle: " + title)
+        print("  Creator: " + details["creator_name"])
+        print("  Genre:   " + details["genre"])
+        print("  Score:   " + str(details["score"]) + "/5.0")
+        print("  Status:  " + details["status"])
+        print("  Date:    " + details["date_received"])
     print("--------------------------------")
 
 def log_or_update_submission(submissions):
     print("\n--- Log or Update a Comic Submission ---")
     title = input("Enter Comic Project Title: ").strip()
     
-    if title in submissions:
-        print(f"\nMatch found! Updating existing profile data for: '{title}'")
-        try:
-            new_score = float(input("Assign structural quality rating score (1.0 - 5.0): "))
+    match_found = ""
+    for existing_title in submissions:
+        if existing_title.lower() == title.lower():
+            match_found = existing_title
+
+    if match_found != "":
+        print("\nMatch found! Updating existing profile data for: '" + match_found + "'")
+        score_input = input("Assign structural quality rating score (1.0 - 5.0): ").strip()
+        
+        if score_input.replace('.', '', 1).isdigit():
+            new_score = float(score_input)
             if 1.0 <= new_score <= 5.0:
-                submissions[title]["score"] = new_score
+                submissions[match_found]["score"] = new_score
+                
                 print("Select Status: 1) Accepted  2) Rejected  3) Pending Review")
                 status_choice = input("Enter status number choice: ").strip()
                 status_map = {"1": "Accepted", "2": "Rejected", "3": "Pending Review"}
-                submissions[title]["status"] = status_map.get(status_choice, "Pending Review")
-                print(f"Successfully updated metadata parameters for '{title}'.")
+                submissions[match_found]["status"] = status_map.get(status_choice, "Pending Review")
+                print("Successfully updated metadata parameters for '" + match_found + "'.")
             else:
                 print("Validation Error: Score value was out of range bounds. Changes canceled.")
-        except ValueError:
+        else:
             print("Validation Error: System expected numeric digits.")
     else:
-        print(f"\n'{title}' is a fresh concept. Initializing database submission logging...")
+        print("\n'" + title + "' is a fresh concept. Initializing database submission logging...")
         creator = input("Enter Creator's Full Name: ").strip()
-        genre = input("Enter Comic Genre: ").strip()
+        genre = input("Enter Comic Genre (Action, Sci-Fi, Fantasy, Horror, Noir): ").strip()
         today_str = str(datetime.date.today())
         
         submissions[title] = {
@@ -120,32 +115,40 @@ def log_or_update_submission(submissions):
             "status": "Pending Review",
             "date_received": today_str
         }
-        print(f"Success: '{title}' added to the queue under 'Pending Review'.")
+        print("Success: '" + title + "' added to the queue under 'Pending Review'.")
 
 def record_pitch_review(submissions, logs):
     print("\n--- Review and Score Active Pitches ---")
     title = input("Enter Comic Project Title to review: ").strip()
     
-    if title not in submissions:
-        print(f"Validation Error: '{title}' does not exist in active submissions.")
+    match_found = ""
+    for existing_title in submissions:
+        if existing_title.lower() == title.lower():
+            match_found = existing_title
+
+    if match_found == "":
+        print("Validation Error: '" + title + "' does not exist in active submissions.")
         return
 
     reviewer_id = input("Enter Reviewer ID (e.g., REV-01): ").strip().upper()
-    if not reviewer_id:
+    if reviewer_id == "":
         print("Validation Error: Reviewer ID cannot be blank.")
         return
 
-    try:
-        score = float(input("Enter Technical Score (1.0 - 5.0): "))
+    score_input = input("Enter Technical Score (1.0 - 5.0): ").strip()
+    days_input = input("Enter Days Spent in Queue: ").strip()
+
+    if score_input.replace('.', '', 1).isdigit() and days_input.isdigit():
+        score = float(score_input)
+        days_in_queue = int(days_input)
+        
         if not (1.0 <= score <= 5.0):
             print("Validation Error: Score must be between 1.0 and 5.0.")
             return
-
-        days_in_queue = int(input("Enter Days Spent in Queue: "))
         if days_in_queue < 0:
             print("Validation Error: Days in queue cannot be negative.")
             return
-    except ValueError:
+    else:
         print("Validation Error: Please enter valid numbers for score and days.")
         return
 
@@ -159,17 +162,51 @@ def record_pitch_review(submissions, logs):
         print("Validation Error: Invalid decision choice. Review canceled.")
         return
 
-    submissions[title]["score"] = score
-    submissions[title]["status"] = decision
+    submissions[match_found]["score"] = score
+    submissions[match_found]["status"] = decision
 
-    new_log_id = f"LOG-{8821 + len(logs)}"
+    new_log_id = "L-" + str(1 + len(logs))
     logs.append({
         "log_id": new_log_id,
-        "title": title,
+        "title": match_found,
         "reviewer_id": reviewer_id,
         "days_in_queue": days_in_queue,
         "final_decision": decision,
-        "date_received": submissions[title]["date_received"]
+        "date_received": submissions[match_found]["date_received"]
     })
+    print("Success! Review " + new_log_id + " recorded for '" + match_found + "'.")
 
-    print(f"Success! Review {new_log_id} recorded for '{title}' ({decision}, Score: {score}).")
+def generate_correspondence(submissions):
+    print("\n--- Generate Automated Correspondence ---")
+    title = input("Enter Comic Project Title to generate letter for: ").strip()
+    
+    match_found = ""
+    for existing_title in submissions:
+        if existing_title.lower() == title.lower():
+            match_found = existing_title
+
+    if match_found == "":
+        print("Validation Error: '" + title + "' was not found in active submissions.")
+        return
+
+    record = submissions[match_found]
+    status = record["status"]
+    creator = record["creator_name"]
+
+    print("\n---------------- GENERATED LETTER ----------------")
+    if status == "Accepted":
+        print("Dear " + creator + ",")
+        print("\nCongratulations! We are thrilled to inform you that your comic pitch,")
+        print("'" + match_found + "', has been ACCEPTED for publication by KAN Comics.")
+        print("Our editorial team will follow up soon with contract details.")
+        print("\nBest regards,\nKAN Editorial Board")
+    elif status == "Rejected":
+        print("Dear " + creator + ",")
+        print("\nThank you for submitting your pitch '" + match_found + "' to KAN Comics.")
+        print("While we appreciated reviewing your concept, we have decided not to move")
+        print("forward with it at this time. We wish you the best of luck.")
+        print("\nSincerely,\nKAN Editorial Board")
+    else:
+        print("The submission '" + match_found + "' is currently '" + status + "'.")
+        print("A correspondence letter can only be generated for Accepted or Rejected pitches.")
+    print("--------------------------------------------------")
